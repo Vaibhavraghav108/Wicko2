@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2>Dashboard</h2>
+</div>
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_contacts }}</div>
+        <div class="stat-label">Total Contacts</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.whitelisted_contacts }}</div>
+        <div class="stat-label">Whitelisted</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.pending_escalations }}</div>
+        <div class="stat-label">Pending Escalations</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_messages }}</div>
+        <div class="stat-label">Total Messages</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.messages_today }}</div>
+        <div class="stat-label">Messages (24h)</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.resolved_today }}</div>
+        <div class="stat-label">Resolved Today</div>
+    </div>
+</div>
+<div class="card">
+    <h3>Quick Links</h3>
+    <div class="actions">
+        <a href="/admin/contacts" class="btn btn-primary">Manage Contacts</a>
+        <a href="/admin/escalations" class="btn btn-warning">Review Escalations</a>
+        <a href="/admin/kill-switch" class="btn btn-danger">Kill Switch</a>
+    </div>
+</div>
+{% endblock %}

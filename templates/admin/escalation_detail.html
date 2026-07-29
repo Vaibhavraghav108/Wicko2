@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Escalation #{{ escalation.id }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2>Escalation #{{ escalation.id }}</h2>
+    <p class="text-muted">
+        From {{ escalation.name or escalation.wa_number }}
+        &middot; {{ escalation.created_at.strftime('%Y-%m-%d %H:%M') if escalation.created_at else '' }}
+        &middot; Status: 
+        {% if escalation.status == 'pending' %}
+        <span class="badge badge-pending">Pending</span>
+        {% elif escalation.status == 'approved' %}
+        <span class="badge badge-approved">Approved</span>
+        {% elif escalation.status == 'rejected' %}
+        <span class="badge badge-rejected">Rejected</span>
+        {% endif %}
+    </p>
+</div>
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+<div class="card">
+    <h3>Contact</h3>
+    <div class="detail-label">Phone Number</div>
+    <div class="detail-value">{{ escalation.wa_number }}</div>
+    <div class="detail-label">Name</div>
+    <div class="detail-value">{{ escalation.name or '(not set)' }}</div>
+</div>
+<div class="card">
+    <h3>Incoming Message</h3>
+    <div class="detail-value">{{ escalation.incoming_message }}</div>
+</div>
+<div class="card">
+    <h3>Draft Reply</h3>
+    <div class="detail-value">{{ escalation.draft_reply or '(no draft)' }}</div>
+</div>
+{% if escalation.status == 'pending' %}
+<div class="card">
+    <h3>Actions</h3>
+    <div class="actions">
+        <form action="/admin/escalations/{{ escalation.id }}/resolve" method="post" class="inline-form">
+            <input type="hidden" name="action" value="approved">
+            <button type="submit" class="btn btn-success">Approve &amp; Send</button>
+        </form>
+        <form action="/admin/escalations/{{ escalation.id }}/resolve" method="post" class="inline-form">
+            <input type="hidden" name="action" value="rejected">
+            <button type="submit" class="btn btn-danger">Reject</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

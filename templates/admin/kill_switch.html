@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Kill Switch{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2>Kill Switch</h2>
+</div>
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+<div class="card">
+    <h3>Bot Status</h3>
+    <p style="margin-bottom:1rem;">
+        The bot is currently:
+        {% if paused %}
+        <span class="badge badge-paused" style="font-size:1rem;padding:0.3rem 0.8rem;">PAUSED</span>
+        {% else %}
+        <span class="badge badge-active" style="font-size:1rem;padding:0.3rem 0.8rem;">ACTIVE</span>
+        {% endif %}
+    </p>
+    <form action="/admin/kill-switch/toggle" method="post">
+        {% if paused %}
+        <button type="submit" class="btn btn-success">Resume Bot</button>
+        {% else %}
+        <button type="submit" class="btn btn-danger">Pause Bot</button>
+        {% endif %}
+    </form>
+</div>
+<div class="card">
+    <h3>How It Works</h3>
+    <p class="text-muted">
+        When the bot is paused, all incoming messages are silently ignored
+        (except kill switch commands from your own number).
+        You can also toggle the bot by sending
+        <strong>{{ kill_switch_keyword or 'PAUSE_BOT' }}</strong> or
+        <strong>{{ kill_switch_resume_keyword or 'RESUME_BOT' }}</strong>
+        to your own WhatsApp number.
+    </p>
+</div>
+{% endblock %}

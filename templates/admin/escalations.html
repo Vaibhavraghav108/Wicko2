@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Escalations{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2>Escalations</h2>
+</div>
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+<div class="card">
+    <h3>Pending Escalations</h3>
+    {% if pending_escalations %}
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Contact</th>
+                <th>Incoming Message</th>
+                <th>Draft Reply</th>
+                <th>Received</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in pending_escalations %}
+            <tr>
+                <td>{{ e.id }}</td>
+                <td>{{ e.name or e.wa_number }}</td>
+                <td>{{ e.incoming_message[:60] }}{% if e.incoming_message|length > 60 %}...{% endif %}</td>
+                <td>{{ e.draft_reply[:60] }}{% if e.draft_reply|length > 60 %}...{% endif %}</td>
+                <td class="text-muted">{{ e.created_at.strftime('%Y-%m-%d %H:%M') if e.created_at else '' }}</td>
+                <td><a href="/admin/escalations/{{ e.id }}" class="btn btn-primary btn-sm">Review</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No pending escalations.</p>
+    {% endif %}
+</div>
+<div class="card">
+    <h3>Recently Resolved</h3>
+    {% if resolved_escalations %}
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Contact</th>
+                <th>Message</th>
+                <th>Status</th>
+                <th>Resolved</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in resolved_escalations %}
+            <tr>
+                <td>{{ e.id }}</td>
+                <td>{{ e.name or e.wa_number }}</td>
+                <td>{{ e.incoming_message[:60] }}{% if e.incoming_message|length > 60 %}...{% endif %}</td>
+                <td>
+                    {% if e.status == 'approved' %}
+                    <span class="badge badge-approved">Approved</span>
+                    {% elif e.status == 'rejected' %}
+                    <span class="badge badge-rejected">Rejected</span>
+                    {% else %}
+                    <span class="badge badge-pending">{{ e.status }}</span>
+                    {% endif %}
+                </td>
+                <td class="text-muted">{{ e.resolved_at.strftime('%Y-%m-%d %H:%M') if e.resolved_at else '' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="text-muted">No recently resolved escalations.</p>
+    {% endif %}
+</div>
+{% endblock %}
