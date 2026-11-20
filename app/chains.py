@@ -14,14 +14,17 @@ def init_chains(model: str | None = None):
     reply_llm = ChatOllama(
         base_url=OLLAMA_BASE_URL,
         model=model_name,
-        temperature=0.5,
-        num_predict=120,
+        temperature=0.2,
+        num_predict=40,
+        repeat_penalty=1.15,
+        reasoning=False,
     )
     gatekeeper_llm = ChatOllama(
         base_url=OLLAMA_BASE_URL,
         model=model_name,
         temperature=0.1,
         num_predict=15,
+        reasoning=False,
     )
     reply_chain = reply_prompt | reply_llm
     gatekeeper_chain = gatekeeper_prompt | gatekeeper_llm

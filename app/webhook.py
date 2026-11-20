@@ -20,6 +20,7 @@ from app.utils import (
     notify_me,
 )
 from app.scheduler import random_delay, schedule_delayed_send
+from app.safety import clean_reply, review_reason, repeated_phrase
 from app.config import RATE_LIMIT_PER_HOUR, MAX_HISTORY, KILL_SWITCH_KEYWORD, KILL_SWITCH_RESUME_KEYWORD, MY_NUMBER, STYLE_EXAMPLES_PATH, WEBHOOK_SECRET
 from langchain_core.messages import HumanMessage, AIMessage
 
@@ -34,18 +35,22 @@ def load_style_examples() -> str:
             content = f.read()
             lines = [l.strip() for l in content.split("\n") if l.strip()]
             lines = [l for l in lines if not l.startswith("<!--") and not l.endswith("-->")]
-            return "\n".join(lines) if lines else "No examples available."
+            return "\n".join(lines)
     except FileNotFoundError:
         logger.warning("style_examples.md not found at %s", STYLE_EXAMPLES_PATH)
-        return "No examples available."
+        return ""
 
 
 def build_history(messages: list[dict]):
     history = []
     for msg in messages:
         if msg["role"] == "user":
+            if history and isinstance(history[-1], HumanMessage) and history[-1].content == msg["content"]:
+                continue
             history.append(HumanMessage(content=msg["content"]))
         else:
+            if repeated_phrase(msg["content"]):
+                continue
             history.append(AIMessage(content=msg["content"]))
     return history
 
@@ -86,9 +91,17 @@ async def process_incoming(contact_id: int, wa_number: str, message_text: str, c
             "input": message_text,
         })
         draft = draft_result.content if hasattr(draft_result, "content") else str(draft_result)
+        draft = clean_reply(str(draft))
     except Exception as e:
         logger.error("Reply chain failed: %s", e)
         await notify_me(contact_name or wa_number, message_text, draft=None)
+        return
+
+    reason = review_reason(message_text, draft)
+    if reason:
+        await log_escalation(contact_id, message_text, draft)
+        await notify_me(contact_name or wa_number, message_text, draft, reason=reason)
+        logger.info("Escalated message from %s: %s", wa_number, reason)
         return
 
     try:
@@ -116,6 +129,12 @@ async def process_incoming(contact_id: int, wa_number: str, message_text: str, c
 
 
 @router.post("/webhook")
+async def legacy_webhook():
+    # An older WAHA container on this machine still posts to this path.
+    return {"status": "ignored"}
+
+
+@router.post("/webhook/wicko2")
 async def webhook(request: Request):
     if WEBHOOK_SECRET:
         auth = request.headers.get("Authorization", "")
@@ -128,6 +147,10 @@ async def webhook(request: Request):
         payload = await request.json()
     except Exception:
         logger.warning("Invalid webhook payload")
+        return {"status": "ok"}
+
+    if payload.get("payload", {}).get("fromMe"):
+        logger.info("Ignored outgoing message")
         return {"status": "ok"}
 
     if is_group_message(payload):

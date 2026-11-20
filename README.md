@@ -23,7 +23,7 @@ Incoming WhatsApp message
 
 ## Features
 
-- **Human-like replies** — LLM is prompted to mimic your casual Hinglish/English texting style with delays to avoid detection
+- **English-only replies** — LLM understands English or Hinglish incoming messages and drafts short replies in English
 - **Safety gatekeeper** — A second LLM call classifies each draft as safe-to-send or escalate-to-human
 - **Whitelist only** — Only responds to approved contacts
 - **Rate limiting** — Configurable max replies per contact per hour
@@ -37,7 +37,7 @@ Incoming WhatsApp message
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) & [Docker Compose](https://docs.docker.com/compose/install/)
-- Python 3.10+
+- Python 3.10+ (`python3` and `venv`)
 - [Ollama](https://ollama.ai/) installed locally
 
 ## Quick Start
@@ -45,15 +45,16 @@ Incoming WhatsApp message
 ### 1. Clone & configure
 
 ```bash
-git clone https://github.com/Vaibhavraghav108/Wicko.git
-cd Wicko
 cp .env.example .env
 ```
 
-Edit `.env` and set your WhatsApp number:
+Edit `.env` and set your WhatsApp number and replace the WAHA credential placeholders with random secrets:
 
 ```ini
 MY_NUMBER=919XXXXXXXXX
+OLLAMA_MODEL=qwen3:4b-instruct
+WAHA_API_KEY=<random secret>
+WAHA_DASHBOARD_PASSWORD=<random password>
 ```
 
 ### 2. Start infrastructure
@@ -62,13 +63,11 @@ MY_NUMBER=919XXXXXXXXX
 docker compose up -d
 ```
 
-This starts:
-- **PostgreSQL 16** on port `5433`
-- **WAHA** (WhatsApp HTTP API) on port `3000`
+This starts PostgreSQL 16 on `POSTGRES_PORT` (default `5433`) and WAHA on `WAHA_PORT` (default `3000`). If either port is in use, change its value in `.env` and update `DATABASE_URL` or `WAHA_BASE_URL` to match. Both ports bind to localhost.
 
 ### 3. Scan QR code
 
-Open `http://localhost:3000` in your browser and scan the QR code with your WhatsApp to link the session.
+Open WAHA at `http://localhost:3000` (or your `WAHA_PORT`), sign in with `WAHA_DASHBOARD_USERNAME` and `WAHA_DASHBOARD_PASSWORD`, start a session named `default`, and scan its QR code with WhatsApp. The session name must match `WAHA_SESSION` in `.env`.
 
 ### 4. Seed whitelisted contacts
 
@@ -81,7 +80,8 @@ docker exec -i $(docker ps -q -f name=postgres) psql -U postgres -d whatsapp_age
 ### 5. Pull LLM model & start Ollama
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen3:4b-instruct
+# Run only if Ollama is not already running:
 ollama serve
 ```
 
@@ -90,22 +90,38 @@ ollama serve
 ### 6. Install Python deps & run
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 python -m app.main
 ```
 
-The agent starts on `http://0.0.0.0:8000`. WAHA forwards incoming messages to `/webhook`.
+Open the admin panel at `http://localhost:8000/admin/`. This project's WAHA forwards incoming messages to `/webhook/wicko2`. Add and whitelist contacts in the admin panel before testing replies. `MY_NUMBER` also needs to be whitelisted for the kill switch. The admin panel has no login, so run this only on a trusted computer/network.
+
+To check the services:
+
+```bash
+docker compose ps
+ollama list
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/admin/
+```
+
+For this checkout, `.env` uses `POSTGRES_PORT=5434` and `WAHA_PORT=3001` because another project already uses the default ports. Open WAHA at `http://localhost:3001` here.
 
 ## Environment Variables
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/whatsapp_agent` | PostgreSQL connection string |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5433/whatsapp_agent` | PostgreSQL connection string; port must match `POSTGRES_PORT` |
+| `POSTGRES_PORT` | `5433` | PostgreSQL host port |
+| `WAHA_PORT` | `3000` | WAHA host port |
 | `WAHA_BASE_URL` | `http://localhost:3000` | WAHA API endpoint |
 | `WAHA_SESSION` | `default` | WAHA session name |
 | `WAHA_API_KEY` | — | API key for WAHA authentication |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL |
-| `OLLAMA_MODEL` | `qwen2.5:3b` | LLM model name |
+| `OLLAMA_MODEL` | `qwen3:4b-instruct` in `.env.example` | LLM model name; admin settings can override this in the database |
+| `WAHA_DASHBOARD_USERNAME` | `admin` | WAHA dashboard username |
+| `WAHA_DASHBOARD_PASSWORD` | — | WAHA dashboard password |
 | `MY_NUMBER` | — | Your WhatsApp number (for kill switch & notifications) |
 | `RATE_LIMIT_PER_HOUR` | `15` | Max auto-replies per contact per hour |
 | `MAX_HISTORY` | `15` | Recent messages kept for context |
@@ -147,7 +163,7 @@ The agent starts on `http://0.0.0.0:8000`. WAHA forwards incoming messages to `/
 
 ## Style Examples
 
-Edit `style_examples.md` to add your own real WhatsApp messages. The more examples you provide, the better the LLM mimics your tone.
+Edit `style_examples.md` to add your own real WhatsApp messages. These examples guide the tone; replies remain in English even if an example is in Hinglish.
 
 ## Kill Switch
 

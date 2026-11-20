@@ -37,7 +37,7 @@ async def notify_me(contact_name: str, incoming_message: str, draft: Optional[st
         logger.warning("MY_NUMBER not set — skipping notification")
         return
 
-    label = "Escalation" if reason == "escalation" else "Rate limit"
+    label = "Rate limit" if reason == "rate_limit" else "Escalation"
     summary = f"*{label} from {contact_name}*\n\nIncoming: {incoming_message}"
     if draft:
         summary += f"\n\nDraft: {draft}"
