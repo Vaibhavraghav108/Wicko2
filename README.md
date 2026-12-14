@@ -1,30 +1,86 @@
 # WhatsApp Auto-Reply Agent
 
-Answers your close contacts on WhatsApp while you are busy, in the way you text. The AI runs on your own computer with Ollama, so your chats are not sent to an AI company.
+Answers your close contacts on WhatsApp while you are busy, in the way you text. Scan a QR code, choose who it may answer, and take over whenever you like.
 
-## Start
+The AI runs on your own computer with [Ollama](https://ollama.com), so your chats are not sent to an AI company.
 
-Install these once:
+![Page with a QR code to connect WhatsApp](docs/images/connect.png)
 
-- [Docker Desktop](https://docs.docker.com/get-docker/)
-- [Ollama](https://ollama.com/download)
-- Python 3.10 or newer
+> [!WARNING]
+> This uses an unofficial connection to WhatsApp, which can get a number restricted or banned. Try it with a spare number first. [More about the risk](#can-my-number-get-banned)
 
-Then run:
+## What it does
+
+- **Texts like you.** Learns your tone from chats you already had.
+- **Answers only people you allow.** It never starts a conversation.
+- **Leaves important things to you.** Money, plans, feelings and "where are you" wait for your answer.
+- **Steps aside.** Type in a chat yourself and the bot stays out of it for 10 minutes.
+- **Stops instantly.** Send `PAUSE_BOT` from your phone.
+
+## Install
+
+You need about 10 GB of free disk space and 8 GB of memory or more. No graphics card is needed.
+
+**1. Install these three programs**
+
+| Program | Check that it works |
+|---|---|
+| [Docker Desktop](https://docs.docker.com/get-docker/) | `docker --version` |
+| [Ollama](https://ollama.com/download) | `ollama --version` |
+| [Python 3.10 or newer](https://www.python.org/downloads/) | `python3 --version` |
+
+On Ubuntu or Debian, also run `sudo apt install python3-venv`.
+
+**2. Download this project**
+
+```bash
+git clone https://github.com/Vaibhavraghav108/Wicko2.git
+cd Wicko2
+```
+
+**3. Start it**
 
 ```bash
 python3 start.py
 ```
 
-On Windows: `python start.py`
+On Windows, use `python start.py`.
 
-It sets everything up, then opens the website. The first run downloads a few GB. After that it starts in seconds.
+This creates the settings and passwords, downloads what is missing, and opens http://localhost:8000. The first start downloads a few GB, so give it some time. Later starts take seconds.
 
-1. **Scan the QR code** with WhatsApp → Settings → Linked devices → Link a device.
-2. **Contacts:** allow the people the bot may answer. Anyone who messages you appears there. Nobody gets a reply until you allow them.
-3. **My style:** press *Learn from my chats*.
+Keep the terminal window open while you use the bot. `Ctrl+C` stops it. WhatsApp stays linked for next time.
 
-Keep the terminal window open. `Ctrl+C` stops the bot. WhatsApp stays linked for next time.
+## Set it up
+
+### 1. Connect WhatsApp
+
+On your phone, open WhatsApp → **Settings** → **Linked devices** → **Link a device**, and scan the code on the page. If the code expires, press **Get a new code**.
+
+### 2. Choose who it may answer
+
+Open **Contacts** and allow people. Anyone who messages you appears there too. Nobody gets a reply until you allow them.
+
+![Contacts page with allowed people and one unknown sender](docs/images/contacts.png)
+
+### 3. Teach it your style
+
+Open **My style** and press **Learn from my chats**. You can also choose the reply language there.
+
+![My style page](docs/images/my-style.png)
+
+### 4. Check that it is on
+
+The dashboard shows what is ready and what is missing. Ask a friend you allowed to text you "what's up".
+
+![Dashboard with every step done](docs/images/dashboard.png)
+
+## Messages that need you
+
+When the bot should not answer alone, it writes a draft, alerts you on WhatsApp and waits. Open **Needs you** to edit and send the draft, or dismiss it.
+
+![List of messages waiting for an answer](docs/images/needs-you.png)
+
+*Screenshots show demo data.*
 
 ## Can my number get banned?
 
@@ -39,14 +95,22 @@ The bot avoids the behaviour that gets numbers reported:
 
 The only route WhatsApp approves is its [Business Platform](https://developers.facebook.com/docs/whatsapp/). It needs a business account and a number registered there, so it does not fit a bot that answers as you on your personal number.
 
-## What it does with a message
+## How it works
 
-1. Waits 2 seconds for a follow-up, so several quick texts get one reply.
-2. Drafts a reply from the recent chat and your texting style.
-3. Checks it twice: fixed rules, then a second AI check.
-4. Sends it, or leaves it for you under **Needs you** and alerts you on WhatsApp.
+```mermaid
+flowchart LR
+    A[Message arrives] --> B{Person allowed?}
+    B -- no --> X[Ignored]
+    B -- yes --> C[Wait 2 s for more texts]
+    C --> D[Local AI writes a draft]
+    D --> E{Fixed rules and<br>AI safety check}
+    E -- fine --> F[Reply is sent]
+    E -- unsure --> G[Needs you]
+```
 
-Messages about money, plans, feelings, urgency or where you are always go to you.
+Right before sending, it checks again that you have not paused the bot or answered yourself. On a laptop without a graphics card, a reply takes about 5 to 6 seconds.
+
+The small AI model still says odd or untrue things sometimes. Start with one or two close friends.
 
 ## Taking over
 
@@ -62,11 +126,14 @@ You can also add your own lines to `style_examples.md`. Those are used in every 
 
 Replies are in English by default. **My style** has an option to answer in your friend's language, including Hinglish, but the small default model makes more mistakes there.
 
-## Privacy
+## Privacy and security
 
 - The panel opens only on the computer it runs on. Other devices on your network are refused.
 - WhatsApp events are accepted only with a secret that `start.py` creates.
-- Messages with allowed contacts are stored in the local database. For anyone else, only the name and number are stored.
+- Messages with allowed contacts are stored, unencrypted, in a database on your computer. For anyone else, only the name and number are stored.
+- **Never share or upload `.env` or the `sessions` folder.** Whoever has `sessions` may be able to use your linked WhatsApp. Git ignores both.
+
+If you think someone got in, open WhatsApp on your phone → **Linked devices** and log the bot out.
 
 ## Settings
 
@@ -89,6 +156,8 @@ Edit `.env` and start again.
 
 - **The QR code does not appear or stops working:** WhatsApp changes often. Run `docker compose pull`, then start again.
 - **Replies are slow:** speed depends on your computer. Try a smaller model, for example `ollama pull qwen2.5:3b`, then switch to it under **Settings**.
+- **`Docker is not running`:** open Docker Desktop, wait until it is ready and start again.
+- **The bot does not answer:** check the dashboard, then whether you typed in that chat in the last 10 minutes. The terminal window shows errors.
 - **Port in use:** change `PORT` in `.env`.
 
 ## Development
