@@ -17,7 +17,7 @@ services:
       retries: 5
 
   waha:
-    image: devlikeapro/waha:latest
+    image: ${WAHA_IMAGE:-devlikeapro/waha:gows}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WAHA_PORT:-3000}:3000"
@@ -26,13 +26,23 @@ services:
     volumes:
       - ./sessions:/app/.sessions
     environment:
+      # Talks to WhatsApp directly. The WEBJS engine runs a whole browser and breaks more often.
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      # The bot only handles one-to-one text chats.
+      WHATSAPP_DOWNLOAD_MEDIA: "false"
+      WAHA_SESSION_CONFIG_IGNORE_GROUPS: "true"
+      WAHA_SESSION_CONFIG_IGNORE_STATUS: "true"
+      WAHA_SESSION_CONFIG_IGNORE_CHANNELS: "true"
+      WAHA_SESSION_CONFIG_IGNORE_BROADCAST: "true"
       WAHA_API_KEY: ${WAHA_API_KEY}
       WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
       WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
       WHATSAPP_SWAGGER_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
       WHATSAPP_SWAGGER_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
-      WHATSAPP_HOOK_URL: http://host.docker.internal:8000/webhook/wicko2
-      WHATSAPP_HOOK_EVENTS: message
+      WHATSAPP_HOOK_URL: http://host.docker.internal:${PORT:-8000}/webhook/wicko2
+      # message.any also reports what you type yourself: the kill switch and your style need it.
+      WHATSAPP_HOOK_EVENTS: message.any
+      WHATSAPP_HOOK_CUSTOM_HEADERS: "X-Webhook-Secret:${WEBHOOK_SECRET:?Run python3 start.py once to create it}"
     depends_on:
       - postgres
 

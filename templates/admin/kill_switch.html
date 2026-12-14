@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Kill Switch{% endblock %}
+{% block title %}Pause{% endblock %}
 {% block content %}
 <div class="page-header">
-    <h2>Kill Switch</h2>
+    <h2>Pause</h2>
 </div>
 {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
 {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
@@ -27,12 +27,10 @@
 <div class="card">
     <h3>How It Works</h3>
     <p class="text-muted">
-        When the bot is paused, all incoming messages are silently ignored
-        (except kill switch commands from your own number).
-        You can also toggle the bot by sending
-        <strong>{{ kill_switch_keyword or 'PAUSE_BOT' }}</strong> or
-        <strong>{{ kill_switch_resume_keyword or 'RESUME_BOT' }}</strong>
-        to your own WhatsApp number.
+        Pausing stops every reply at once, including one being written.
+        From your phone, send <strong>{{ kill_switch_keyword }}</strong> or
+        <strong>{{ kill_switch_resume_keyword }}</strong> in the chat with yourself.
+        The bot also stays out of a chat for a while after you type in it.
     </p>
 </div>
 {% endblock %}

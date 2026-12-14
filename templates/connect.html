@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect WhatsApp</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; background: #12372a; color: #222; line-height: 1.5; }
+        main { background: #fff; border-radius: 14px; padding: 2.5rem; max-width: 820px; width: 100%; display: grid; grid-template-columns: 1fr 280px; gap: 2.5rem; align-items: center; }
+        h1 { font-size: 1.7rem; line-height: 1.2; margin-bottom: 0.5rem; }
+        ol { margin: 1.25rem 0 1.25rem 1.25rem; }
+        ol li { margin-bottom: 0.5rem; }
+        .muted { color: #666; font-size: 0.9rem; }
+        .code { width: 280px; height: 280px; border: 1px solid #ddd; border-radius: 10px; display: grid; place-items: center; text-align: center; padding: 10px; }
+        .code img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+        #message { padding: 1rem; color: #444; }
+        .error { background: #f8d7da; color: #721c24; padding: 0.6rem 0.9rem; border-radius: 6px; margin-bottom: 1rem; }
+        button { padding: 0.6rem 1rem; border: 0; border-radius: 6px; background: #1d7a4c; color: #fff; font: inherit; cursor: pointer; }
+        button:hover { background: #17633d; }
+        button:focus-visible { outline: 2px solid #12372a; outline-offset: 2px; }
+        [hidden] { display: none !important; }
+        @media (max-width: 700px) { main { grid-template-columns: 1fr; padding: 1.5rem; justify-items: center; } }
+    </style>
+</head>
+<body>
+<main>
+    <section>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <h1>Connect your WhatsApp</h1>
+        <p>The bot answers the people you choose, in your style, when you are busy.</p>
+        <ol>
+            <li>Open WhatsApp on your phone</li>
+            <li>Go to <strong>Settings → Linked devices</strong></li>
+            <li>Tap <strong>Link a device</strong> and scan the code</li>
+        </ol>
+        <p class="muted">Nobody gets a reply until you allow them on the next page. This uses an unofficial
+            connection to WhatsApp, which can get a number restricted or banned. Use a spare number if losing
+            this one would hurt.</p>
+    </section>
+    <div class="code">
+        <img id="qr" alt="QR code to link WhatsApp" hidden>
+        <div id="message" role="status">Starting WhatsApp...</div>
+        <form id="retry" action="/connect/restart" method="post" hidden>
+            <p style="margin-bottom:0.75rem;">The code expired or the connection failed.</p>
+            <button type="submit">Get a new code</button>
+        </form>
+    </div>
+</main>
+<script>
+    const qr = document.getElementById("qr");
+    const message = document.getElementById("message");
+    const retry = document.getElementById("retry");
+    const texts = {
+        STARTING: "Starting WhatsApp...",
+        STOPPED: "Starting WhatsApp...",
+        UNREACHABLE: "Waiting for the WhatsApp service. Check that Docker is running.",
+        UNAUTHORIZED: "The WhatsApp service rejected WAHA_API_KEY. Restart with: python3 start.py",
+        WORKING: "Connected. Opening your dashboard...",
+    };
+
+    function show(element) {
+        for (const item of [qr, message, retry]) item.hidden = item !== element;
+    }
+
+    async function refresh() {
+        let status;
+        try {
+            status = (await (await fetch("/connect/status")).json()).status;
+        } catch {
+            message.textContent = "The bot has stopped. Start it again with: python3 start.py";
+            show(message);
+            return;
+        }
+        if (status === "WORKING") {
+            message.textContent = texts.WORKING;
+            show(message);
+            location.href = "/admin/";
+        } else if (status === "SCAN_QR_CODE") {
+            // The code changes every 20 seconds or so. Swap it only once the new one has loaded.
+            const response = await fetch("/connect/qr.png");
+            if (response.ok) {
+                const old = qr.src;
+                qr.src = URL.createObjectURL(await response.blob());
+                if (old) URL.revokeObjectURL(old);
+                show(qr);
+            } else if (qr.hidden) {
+                show(message);
+            }
+        } else if (status === "FAILED") {
+            show(retry);
+        } else {
+            message.textContent = texts[status] || "WhatsApp status: " + status;
+            show(message);
+        }
+    }
+
+    (async function poll() {
+        await refresh();
+        setTimeout(poll, 3000);
+    })();
+</script>
+</body>
+</html>

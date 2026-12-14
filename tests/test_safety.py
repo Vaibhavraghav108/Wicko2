@@ -21,6 +21,15 @@ class ReviewReasonTests(unittest.TestCase):
             with self.subTest(incoming=incoming):
                 self.assertIsNotNone(review_reason(incoming, draft))
 
+    def test_questions_about_whereabouts_need_review(self):
+        for text in ["where are you", "bro where r u", "kaha hai tu", "reached?"]:
+            with self.subTest(text=text):
+                self.assertEqual(review_reason(text, "at home"), "asks where you are")
+        self.assertIsNone(review_reason("where did you get that", "some shop online"))
+
+    def test_hinglish_draft_is_fine_when_matching_the_friend(self):
+        self.assertIsNone(review_reason("kya haal", "bas mast, tu bata", "match"))
+
     def test_repetition_needs_review(self):
         self.assertEqual(
             review_reason("what's up dude", "haan bhai kya chal raha haan bhai kya chal raha"),

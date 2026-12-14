@@ -3,21 +3,22 @@
 {% block content %}
 <div class="page-header">
     <h2>Contacts</h2>
+    <p class="text-muted">The bot only answers people you allow. Anyone who messages you shows up here, waiting for your choice.</p>
 </div>
 {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
 {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
 <div class="card">
-    <h3>Add Contact</h3>
+    <h3>Allow someone</h3>
     <form action="/admin/contacts/add" method="post" class="form-inline">
         <div class="form-group">
-            <label for="wa_number">Phone Number</label>
+            <label for="wa_number">Phone number with country code</label>
             <input type="text" id="wa_number" name="wa_number" placeholder="919XXXXXXXXX" required>
         </div>
         <div class="form-group">
             <label for="name">Name (optional)</label>
             <input type="text" id="name" name="name" placeholder="Contact name">
         </div>
-        <button type="submit" class="btn btn-primary" style="margin-bottom:1px;">Add</button>
+        <button type="submit" class="btn btn-primary" style="margin-bottom:1px;">Allow</button>
     </form>
 </div>
 <div class="card">
@@ -42,18 +43,18 @@
                 <td>{{ c.name }}</td>
                 <td>
                     {% if c.whitelisted %}
-                    <span class="badge badge-active">Whitelisted</span>
+                    <span class="badge badge-active">Allowed</span>
                     {% else %}
-                    <span class="badge badge-pending">Not whitelisted</span>
+                    <span class="badge badge-pending">Not allowed</span>
                     {% endif %}
                 </td>
                 <td class="text-muted">{{ c.created_at.strftime('%Y-%m-%d') if c.created_at else '' }}</td>
                 <td>
                     <form action="/admin/contacts/{{ c.id }}/toggle-whitelist" method="post" class="inline-form">
                         {% if c.whitelisted %}
-                        <button type="submit" class="btn btn-warning btn-sm">Unlist</button>
+                        <button type="submit" class="btn btn-warning btn-sm">Stop replies</button>
                         {% else %}
-                        <button type="submit" class="btn btn-success btn-sm">Whitelist</button>
+                        <button type="submit" class="btn btn-success btn-sm">Allow</button>
                         {% endif %}
                     </form>
                 </td>

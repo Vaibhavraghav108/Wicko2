@@ -4,22 +4,41 @@
 <div class="page-header">
     <h2>Dashboard</h2>
 </div>
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% macro step(done, title, note, url, label) %}
+<li>
+    <span class="mark {% if done %}done{% endif %}" aria-label="{{ 'done' if done else 'to do' }}">{{ '✓' if done else '•' }}</span>
+    <div class="what"><strong>{{ title }}</strong><br><span class="text-muted">{{ note }}</span></div>
+    {% if url %}<a href="{{ url }}" class="btn btn-sm btn-primary">{{ label }}</a>{% endif %}
+</li>
+{% endmacro %}
+<div class="card">
+    <h3>{% if connected and model_ready and stats.whitelisted_contacts and not paused %}The bot is answering{% else %}The bot is not answering yet{% endif %}</h3>
+    <ul class="steps">
+        {{ step(connected, 'WhatsApp', 'Connected as ' ~ (me.pushName or 'your account') if connected else 'Not connected', '' if connected else '/connect', 'Connect') }}
+        {{ step(model_ready, 'AI model', 'Ready' if model_ready else 'Not found. Check that Ollama is running and the model is installed.', '' if model_ready else '/admin/settings', 'Settings') }}
+        {{ step(stats.whitelisted_contacts > 0, 'People it may answer', stats.whitelisted_contacts ~ ' allowed', '/admin/contacts', 'Choose') }}
+        {{ step(samples > 0, 'Your texting style', samples ~ ' examples learned', '/admin/style', 'Teach') }}
+        {{ step(not paused, 'Replies', 'Paused' if paused else 'On', '/admin/kill-switch', 'Resume' if paused else 'Pause') }}
+    </ul>
+</div>
 <div class="stats-grid">
     <div class="stat-card">
         <div class="stat-value">{{ stats.total_contacts }}</div>
-        <div class="stat-label">Total Contacts</div>
+        <div class="stat-label">People who messaged</div>
     </div>
     <div class="stat-card">
         <div class="stat-value">{{ stats.whitelisted_contacts }}</div>
-        <div class="stat-label">Whitelisted</div>
+        <div class="stat-label">Allowed</div>
     </div>
     <div class="stat-card">
         <div class="stat-value">{{ stats.pending_escalations }}</div>
-        <div class="stat-label">Pending Escalations</div>
+        <div class="stat-label">Waiting for you</div>
     </div>
     <div class="stat-card">
         <div class="stat-value">{{ stats.total_messages }}</div>
-        <div class="stat-label">Total Messages</div>
+        <div class="stat-label">Messages</div>
     </div>
     <div class="stat-card">
         <div class="stat-value">{{ stats.messages_today }}</div>
@@ -27,15 +46,12 @@
     </div>
     <div class="stat-card">
         <div class="stat-value">{{ stats.resolved_today }}</div>
-        <div class="stat-label">Resolved Today</div>
+        <div class="stat-label">Handled (24h)</div>
     </div>
 </div>
-<div class="card">
-    <h3>Quick Links</h3>
-    <div class="actions">
-        <a href="/admin/contacts" class="btn btn-primary">Manage Contacts</a>
-        <a href="/admin/escalations" class="btn btn-warning">Review Escalations</a>
-        <a href="/admin/kill-switch" class="btn btn-danger">Kill Switch</a>
-    </div>
-</div>
+{% if connected %}
+<form action="/connect/logout" method="post" onsubmit="return confirm('Disconnect this WhatsApp account? You will need to scan the QR code again.')">
+    <button type="submit" class="btn btn-danger btn-sm">Disconnect WhatsApp</button>
+</form>
+{% endif %}
 {% endblock %}

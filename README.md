@@ -1,173 +1,115 @@
 # WhatsApp Auto-Reply Agent
 
-An intelligent WhatsApp bot that mimics your personal texting style to auto-reply to close contacts while you're busy. Uses a local LLM (Ollama) for natural, human-like conversations with a safety gatekeeper to escalate sensitive messages.
+Answers your close contacts on WhatsApp while you are busy, in the way you text. The AI runs on your own computer with Ollama, so your chats are not sent to an AI company.
 
-## Architecture
+## Start
 
-```
-Incoming WhatsApp message
-        │
-        ▼
-  ┌─────────────┐     ┌──────────────┐     ┌───────────┐
-  │    WAHA     │────▶│  FastAPI     │────▶│  Ollama   │
-  │ (WhatsApp   │     │  Webhook     │     │  (LLM)    │
-  │  HTTP API)  │     │  :8000       │     │  :11434   │
-  └─────────────┘     └──────┬───────┘     └───────────┘
-                             │
-                             ▼
-                      ┌──────────────┐
-                      │  PostgreSQL  │
-                      │  :5433       │
-                      └──────────────┘
-```
+Install these once:
 
-## Features
+- [Docker Desktop](https://docs.docker.com/get-docker/)
+- [Ollama](https://ollama.com/download)
+- Python 3.10 or newer
 
-- **English-only replies** — LLM understands English or Hinglish incoming messages and drafts short replies in English
-- **Safety gatekeeper** — A second LLM call classifies each draft as safe-to-send or escalate-to-human
-- **Whitelist only** — Only responds to approved contacts
-- **Rate limiting** — Configurable max replies per contact per hour
-- **Kill switch** — Text `PAUSE_BOT` to your own number to pause; `RESUME_BOT` to resume
-- **Escalation alerts** — Sensitive/intrusive messages are forwarded to you via WhatsApp with the draft
-- **Human-like delays** — Randomized reply delays (2–10s) with occasional long "distracted" pauses
-- **Conversation memory** — Maintains recent message history for context-aware replies
-- **Group message ignore** — Automatically ignores group chat messages
-- **Webhook auth** — Optional shared secret to authenticate incoming WAHA webhooks
-
-## Prerequisites
-
-- [Docker](https://docs.docker.com/get-docker/) & [Docker Compose](https://docs.docker.com/compose/install/)
-- Python 3.10+ (`python3` and `venv`)
-- [Ollama](https://ollama.ai/) installed locally
-
-## Quick Start
-
-### 1. Clone & configure
+Then run:
 
 ```bash
-cp .env.example .env
+python3 start.py
 ```
 
-Edit `.env` and set your WhatsApp number and replace the WAHA credential placeholders with random secrets:
+On Windows: `python start.py`
 
-```ini
-MY_NUMBER=919XXXXXXXXX
-OLLAMA_MODEL=qwen3:4b-instruct
-WAHA_API_KEY=<random secret>
-WAHA_DASHBOARD_PASSWORD=<random password>
-```
+It sets everything up, then opens the website. The first run downloads a few GB. After that it starts in seconds.
 
-### 2. Start infrastructure
+1. **Scan the QR code** with WhatsApp → Settings → Linked devices → Link a device.
+2. **Contacts:** allow the people the bot may answer. Anyone who messages you appears there. Nobody gets a reply until you allow them.
+3. **My style:** press *Learn from my chats*.
 
-```bash
-docker compose up -d
-```
+Keep the terminal window open. `Ctrl+C` stops the bot. WhatsApp stays linked for next time.
 
-This starts PostgreSQL 16 on `POSTGRES_PORT` (default `5433`) and WAHA on `WAHA_PORT` (default `3000`). If either port is in use, change its value in `.env` and update `DATABASE_URL` or `WAHA_BASE_URL` to match. Both ports bind to localhost.
+## Can my number get banned?
 
-### 3. Scan QR code
+**Yes, it is possible, and no setting makes it impossible.** This project links to WhatsApp through [WAHA](https://waha.devlike.pro/), which is not an official WhatsApp product, and WhatsApp's terms do not allow unofficial automation. Use a spare number if losing yours would hurt.
 
-Open WAHA at `http://localhost:3000` (or your `WAHA_PORT`), sign in with `WAHA_DASHBOARD_USERNAME` and `WAHA_DASHBOARD_PASSWORD`, start a session named `default`, and scan its QR code with WhatsApp. The session name must match `WAHA_SESSION` in `.env`.
+The bot avoids the behaviour that gets numbers reported:
 
-### 4. Seed whitelisted contacts
+- It never starts a conversation. It only answers people who wrote first and whom you allowed.
+- It ignores groups, status updates and channels.
+- It sends at most 15 replies an hour per person and 150 a day in total.
+- It answers a burst of messages once, and ignores messages older than 5 minutes.
 
-Edit `seed_whitelist.sql` with real phone numbers, then run:
+The only route WhatsApp approves is its [Business Platform](https://developers.facebook.com/docs/whatsapp/). It needs a business account and a number registered there, so it does not fit a bot that answers as you on your personal number.
 
-```bash
-docker exec -i $(docker ps -q -f name=postgres) psql -U postgres -d whatsapp_agent < seed_whitelist.sql
-```
+## What it does with a message
 
-### 5. Pull LLM model & start Ollama
+1. Waits 2 seconds for a follow-up, so several quick texts get one reply.
+2. Drafts a reply from the recent chat and your texting style.
+3. Checks it twice: fixed rules, then a second AI check.
+4. Sends it, or leaves it for you under **Needs you** and alerts you on WhatsApp.
 
-```bash
-ollama pull qwen3:4b-instruct
-# Run only if Ollama is not already running:
-ollama serve
-```
+Messages about money, plans, feelings, urgency or where you are always go to you.
 
-> Set `OLLAMA_MODEL` in `.env` to match your preferred model.
+## Taking over
 
-### 6. Install Python deps & run
+- **Type in a chat yourself** and the bot stays out of it for 10 minutes.
+- **Send `PAUSE_BOT`** in the chat with yourself to stop all replies. `RESUME_BOT` turns them back on.
+- The **Pause** page does the same.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python -m app.main
-```
+## How it learns your style
 
-Open the admin panel at `http://localhost:8000/admin/`. This project's WAHA forwards incoming messages to `/webhook/wicko2`. Add and whitelist contacts in the admin panel before testing replies. `MY_NUMBER` also needs to be whitelisted for the kill switch. The admin panel has no login, so run this only on a trusted computer/network.
+It reads recent messages with the people you allowed and keeps short question and answer pairs. It skips links, numbers, passwords, money and emotional topics. Examples from one chat are never used in another. Other chats only contribute general habits, such as message length and lowercase. Replies you type later are learned too. You can delete everything it learned on the **My style** page.
 
-To check the services:
+You can also add your own lines to `style_examples.md`. Those are used in every chat.
 
-```bash
-docker compose ps
-ollama list
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/admin/
-```
+Replies are in English by default. **My style** has an option to answer in your friend's language, including Hinglish, but the small default model makes more mistakes there.
 
-For this checkout, `.env` uses `POSTGRES_PORT=5434` and `WAHA_PORT=3001` because another project already uses the default ports. Open WAHA at `http://localhost:3001` here.
+## Privacy
 
-## Environment Variables
+- The panel opens only on the computer it runs on. Other devices on your network are refused.
+- WhatsApp events are accepted only with a secret that `start.py` creates.
+- Messages with allowed contacts are stored in the local database. For anyone else, only the name and number are stored.
 
-| Variable | Default | Description |
+## Settings
+
+Edit `.env` and start again.
+
+| Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5433/whatsapp_agent` | PostgreSQL connection string; port must match `POSTGRES_PORT` |
-| `POSTGRES_PORT` | `5433` | PostgreSQL host port |
-| `WAHA_PORT` | `3000` | WAHA host port |
-| `WAHA_BASE_URL` | `http://localhost:3000` | WAHA API endpoint |
-| `WAHA_SESSION` | `default` | WAHA session name |
-| `WAHA_API_KEY` | — | API key for WAHA authentication |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL |
-| `OLLAMA_MODEL` | `qwen3:4b-instruct` in `.env.example` | LLM model name; admin settings can override this in the database |
-| `WAHA_DASHBOARD_USERNAME` | `admin` | WAHA dashboard username |
-| `WAHA_DASHBOARD_PASSWORD` | — | WAHA dashboard password |
-| `MY_NUMBER` | — | Your WhatsApp number (for kill switch & notifications) |
-| `RATE_LIMIT_PER_HOUR` | `15` | Max auto-replies per contact per hour |
-| `MAX_HISTORY` | `15` | Recent messages kept for context |
-| `KILL_SWITCH_KEYWORD` | `PAUSE_BOT` | Keyword to pause the bot |
-| `WEBHOOK_SECRET` | — | Shared secret to authenticate WAHA webhooks |
-| `LONG_PAUSE_PROBABILITY` | `0.03` | Chance of a long "distracted" pause |
-| `LONG_PAUSE_MIN_SECONDS` | `60` | Min distracted pause duration |
-| `LONG_PAUSE_MAX_SECONDS` | `180` | Max distracted pause duration |
+| `REPLY_WAIT_SECONDS` | `2` | Wait for a follow-up message before answering |
+| `OWNER_TAKEOVER_MINUTES` | `10` | Stay out of a chat after you type in it |
+| `RATE_LIMIT_PER_HOUR` | `15` | Replies per person per hour |
+| `DAILY_REPLY_LIMIT` | `150` | Replies per 24 hours, all chats |
+| `MAX_MESSAGE_AGE_SECONDS` | `300` | Do not answer messages older than this |
+| `MAX_HISTORY` | `15` | Recent messages the AI sees |
+| `MY_NUMBER` | empty | A second number for alerts and `PAUSE_BOT` |
+| `OLLAMA_MODEL` | `qwen3:4b-instruct` | AI model |
+| `OLLAMA_KEEP_ALIVE` | `30m` | Keep the model in memory, so replies start fast |
+| `PORT` | `8000` | Port of the website |
 
-## How It Works
+## Problems
 
-1. **Message received** — WAHA sends a webhook to `POST /webhook`
-2. **Filter** — Group messages & non-whitelisted contacts are dropped
-3. **Kill switch** — If the message is `PAUSE_BOT`/`RESUME_BOT` from your number, toggle paused state
-4. **Rate limit** — Contact's hourly reply count is checked
-5. **Generate draft** — Last N messages + style examples + incoming message → LLM generates a draft reply
-6. **Gatekeeper** — A second LLM call classifies the draft as `send` or `escalate`
-7. **Escalate** — If unsafe, logged to DB and you get a WhatsApp notification with the draft
-8. **Send** — If safe, reply is sent after a human-like delay
+- **The QR code does not appear or stops working:** WhatsApp changes often. Run `docker compose pull`, then start again.
+- **Replies are slow:** speed depends on your computer. Try a smaller model, for example `ollama pull qwen2.5:3b`, then switch to it under **Settings**.
+- **Port in use:** change `PORT` in `.env`.
 
-## Project Structure
+## Development
 
 ```
-├── app/
-│   ├── main.py          # FastAPI entry point & server
-│   ├── config.py        # Environment variable config
-│   ├── webhook.py       # Message processing pipeline
-│   ├── utils.py         # WAHA API helpers (send, parse, notify)
-│   ├── scheduler.py     # Human-like delay simulation
-│   ├── chains.py        # LangChain LLM setup
-│   ├── prompts.py       # LLM system prompts & gatekeeper rubric
-│   └── database.py      # PostgreSQL access layer
-├── docker-compose.yml   # Postgres + WAHA services
-├── requirements.txt     # Python dependencies
-├── seed_whitelist.sql   # Whitelist seed template
-├── style_examples.md    # Texting style examples for the LLM
-└── .env.example         # Environment template
+start.py             Setup and launcher
+app/connect.py       QR code page
+app/webhook.py       What happens with each message
+app/style.py         Learning the owner's style
+app/safety.py        Fixed rules for what needs the owner
+app/chains.py        Calls to the AI model
+app/prompts.py       Prompts
+app/waha.py          WhatsApp connection (WAHA)
+app/security.py      Local-only access
+app/admin.py         Panel
+app/database.py      PostgreSQL
 ```
 
-## Style Examples
-
-Edit `style_examples.md` to add your own real WhatsApp messages. These examples guide the tone; replies remain in English even if an example is in Hinglish.
-
-## Kill Switch
-
-When active, the bot drops all incoming messages silently. Toggle by sending `PAUSE_BOT` / `RESUME_BOT` to your own number (must be whitelisted).
+```bash
+.venv/bin/python -m unittest discover -s tests
+```
 
 ## License
 

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}My style{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2>My style</h2>
+    <p class="text-muted">The bot copies how you text. Everything stays on this computer.</p>
+</div>
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+<div class="card">
+    <h3>Learn from my chats</h3>
+    <p>{{ samples }} examples learned so far.</p>
+    <p class="text-muted">
+        Reads recent messages with the people you allowed. It skips long messages, links, numbers,
+        money and emotional topics. What you wrote to one friend is never shown to another.
+        New replies you type are learned as you go.
+    </p>
+    <form action="/admin/style/learn" method="post" onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Reading chats...'">
+        <button type="submit" class="btn btn-success">Learn from my chats</button>
+    </form>
+    {% if samples %}
+    <form action="/admin/style/clear" method="post" style="margin-top:0.75rem;" onsubmit="return confirm('Delete all learned examples?')">
+        <button type="submit" class="btn btn-danger btn-sm">Delete what it learned</button>
+    </form>
+    {% endif %}
+</div>
+<div class="card">
+    <h3>Reply language</h3>
+    <form action="/admin/style/language" method="post">
+        <label class="choice">
+            <input type="radio" name="language" value="english" {% if language == 'english' %}checked{% endif %}>
+            <span>Always English</span>
+        </label>
+        <label class="choice">
+            <input type="radio" name="language" value="match" {% if language == 'match' %}checked{% endif %}>
+            <span>Same as my friend, including Hinglish<br><span class="text-muted">Feels more like you, but the small AI model makes more mistakes in Hinglish.</span></span>
+        </label>
+        <button type="submit" class="btn btn-primary" style="margin-top:0.75rem;">Save</button>
+    </form>
+</div>
+{% endblock %}

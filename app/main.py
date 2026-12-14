@@ -1,58 +1,69 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
-import jinja2
+
+import httpx
 from fastapi import FastAPI, Request
-from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.database import init_db, get_contact_by_number, get_custom_model
-from app.chains import init_chains
-from app.webhook import router as webhook_router
+from app import chains, waha
 from app.admin import router as admin_router
-from app.config import HOST, PORT, MY_NUMBER
+from app.config import HOST, PORT, WEBHOOK_SECRET
+from app.connect import router as connect_router
+from app.database import get_custom_model, init_db
+from app.security import local_only
+from app.templating import templates
+from app.webhook import router as webhook_router
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
 )
+# These log every request, including polling and the numbers in chat URLs.
+for name in ("httpx", "httpx2"):
+    logging.getLogger(name).setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
+
+
+async def start_whatsapp():
+    """Bring the WhatsApp session up once WAHA is reachable."""
+    for _ in range(60):
+        status = (await waha.get_session())["status"]
+        if status == "STOPPED":
+            try:
+                await waha.start_session()
+            except httpx.HTTPError as e:
+                logger.warning("Could not start the WhatsApp session: %s", e)
+            return
+        if status != "UNREACHABLE":
+            return
+        await asyncio.sleep(2)
+    logger.warning("WAHA did not become reachable")
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    logger.info("Initializing database...")
+    if not WEBHOOK_SECRET:
+        logger.error("WEBHOOK_SECRET is not set, so no WhatsApp messages will be accepted. Run: python3 start.py")
     await init_db()
-    logger.info("Initializing LangChain chains...")
-    custom_model = await get_custom_model()
-    if custom_model:
-        logger.info("Using custom model from database: %s", custom_model)
-    init_chains(model=custom_model)
-
-    if MY_NUMBER:
-        contact = await get_contact_by_number(MY_NUMBER)
-        if not contact or not contact.get("whitelisted"):
-            logger.warning(
-                "MY_NUMBER (%s) is not whitelisted in the database — "
-                "the kill switch keyword will never reach process_incoming "
-                "because webhook() drops non-whitelisted senders first. "
-                "Add it via seed_whitelist.sql or directly in Postgres.",
-                MY_NUMBER,
-            )
-
+    chains.init_chains(model=await get_custom_model())
+    background = [asyncio.create_task(start_whatsapp()), asyncio.create_task(chains.warm_up())]
     logger.info("WhatsApp Auto-Reply Agent started")
     yield
-    logger.info("Shutting down...")
+    for task in background:
+        task.cancel()
 
 
-jinja_env = jinja2.Environment(
-    loader=jinja2.FileSystemLoader("templates"),
-    cache_size=0,
-)
-templates = Jinja2Templates(env=jinja_env)
-
-app = FastAPI(title="WhatsApp Auto-Reply Agent", lifespan=lifespan)
+app = FastAPI(title="WhatsApp Auto-Reply Agent", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.middleware("http")(local_only)
+app.include_router(connect_router)
 app.include_router(webhook_router)
 app.include_router(admin_router)
+
+
+@app.get("/health")
+async def health():
+    return {"app": "wicko2"}
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -81,4 +92,4 @@ async def server_error(request: Request, exc: Exception):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host=HOST, port=PORT, reload=True)
+    uvicorn.run("app.main:app", host=HOST, port=PORT, access_log=False)
